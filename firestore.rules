@@ -1,0 +1,322 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Hardened Helpers ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        (request.auth.token.email == 'surajmahato7059@gmail.com' && request.auth.token.email_verified == true) ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidPriority(p) {
+      return p in ['LOW', 'MEDIUM', 'HIGH', 'URGENT'];
+    }
+
+    function isValidStatus(s) {
+      return s in ['SUBMITTED', 'INQUIRY_29H', 'IN_PROGRESS', 'ESCALATED', 'RESOLVED', 'VERIFIED'];
+    }
+
+    function isValidEscalation(e) {
+      return e in ['DEPARTMENT', 'DISTRICT_OFFICER', 'STATE_MINISTER', 'CM_OFFICE', 'PMO'];
+    }
+
+    // --- Entity Validation Blueprints ---
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100 &&
+        (!('email' in data) || (data.email is string && data.email.size() <= 160)) &&
+        (!('phone' in data) || (data.phone is string && data.phone.size() <= 20)) &&
+        (!('state' in data) || (data.state is string && data.state.size() <= 80)) &&
+        data.role in ['CITIZEN', 'OFFICER', 'MINISTER'] &&
+        data.preferredLanguage in ['en', 'hi'] &&
+        data.pushAlertsEnabled is bool &&
+        data.smsAlertsEnabled is bool &&
+        data.rewardAmountTotal is int && data.rewardAmountTotal >= 0 && data.rewardAmountTotal <= 10000000 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidAlertContact(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.phoneNumber is string && data.phoneNumber.size() >= 7 && data.phoneNumber.size() <= 20 &&
+        data.referenceCode is string && data.referenceCode.size() >= 4 && data.referenceCode.size() <= 40 &&
+        data.smsOptIn is bool &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    function isValidNotificationLog(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        data.body is string && data.body.size() >= 1 && data.body.size() <= 500 &&
+        data.channel in ['PUSH', 'SMS', 'BOTH'] &&
+        data.referenceCode is string && data.referenceCode.size() >= 1 && data.referenceCode.size() <= 40 &&
+        data.readFlag is bool &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    function isValidComplaint(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.referenceCode is string && data.referenceCode.size() >= 4 && data.referenceCode.size() <= 40 &&
+        data.title is string && data.title.size() >= 3 && data.title.size() <= 140 &&
+        data.description is string && data.description.size() >= 5 && data.description.size() <= 2000 &&
+        data.sector in ['GOVERNMENT', 'PRIVATE'] &&
+        data.state is string && data.state.size() >= 2 && data.state.size() <= 80 &&
+        data.department is string && data.department.size() >= 2 && data.department.size() <= 100 &&
+        (!('companyName' in data) || (data.companyName is string && data.companyName.size() <= 120)) &&
+        data.location is string && data.location.size() >= 2 && data.location.size() <= 200 &&
+        isValidPriority(data.priority) &&
+        isValidStatus(data.status) &&
+        isValidEscalation(data.escalationLevel) &&
+        data.assignedOfficerName is string && data.assignedOfficerName.size() >= 2 && data.assignedOfficerName.size() <= 120 &&
+        data.hasPhotoEvidence is bool &&
+        (!('photoThumbnailBase64' in data) || (data.photoThumbnailBase64 is string && data.photoThumbnailBase64.size() <= 150000)) &&
+        (!('videoEvidenceLabel' in data) || (data.videoEvidenceLabel is string && data.videoEvidenceLabel.size() <= 200)) &&
+        data.smsAlertRequested is bool &&
+        data.publicVisible is bool &&
+        data.inquiryStarted is bool &&
+        data.rewardEligible is bool &&
+        (!('latestRemark' in data) || (data.latestRemark is string && data.latestRemark.size() <= 500)) &&
+        data.slaDeadlineEpochMs is int && data.slaDeadlineEpochMs > 0 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidTimelineEvent(data) {
+      return data.complaintOwnerId is string && data.complaintOwnerId.size() >= 1 && data.complaintOwnerId.size() <= 128 &&
+        data.actorUid is string && data.actorUid.size() >= 1 && data.actorUid.size() <= 128 &&
+        data.actorLabel is string && data.actorLabel.size() >= 2 && data.actorLabel.size() <= 120 &&
+        data.eventType in ['SUBMITTED', 'INQUIRY_29H', 'IN_PROGRESS', 'ESCALATED', 'RESOLVED', 'VERIFIED', 'SMS_SENT', 'VIDEO_REQUEST'] &&
+        data.remark is string && data.remark.size() >= 1 && data.remark.size() <= 500 &&
+        isValidEscalation(data.escalationLevel) &&
+        data.publicVisible is bool &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    function isValidMinisterMessage(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 100 &&
+        data.ministerId is string && data.ministerId.size() >= 1 && data.ministerId.size() <= 64 &&
+        data.ministerName is string && data.ministerName.size() >= 2 && data.ministerName.size() <= 120 &&
+        data.department is string && data.department.size() >= 2 && data.department.size() <= 100 &&
+        data.state is string && data.state.size() >= 2 && data.state.size() <= 80 &&
+        data.subject is string && data.subject.size() >= 3 && data.subject.size() <= 140 &&
+        data.message is string && data.message.size() >= 5 && data.message.size() <= 2000 &&
+        isValidPriority(data.priority) &&
+        data.status in ['SENT', 'ACKNOWLEDGED', 'REPLIED'] &&
+        (!('replyText' in data) || (data.replyText is string && data.replyText.size() <= 1000)) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    // --- Collection: /admins/{uid} (read-only membership lookup) ---
+    match /admins/{adminId} {
+      allow get: if isOwner(adminId);
+      allow list, write: if false;
+    }
+
+    // --- Collection: /users/{userId} (Strict PII Isolation) ---
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+        isValidId(userId) &&
+        incoming().userId == request.auth.uid &&
+        incoming().role == 'CITIZEN' &&
+        incoming().rewardAmountTotal == 0 &&
+        incoming().keys().hasAll(['userId', 'displayName', 'role', 'preferredLanguage', 'pushAlertsEnabled', 'smsAlertsEnabled', 'rewardAmountTotal', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'displayName', 'email', 'phone', 'state', 'role', 'preferredLanguage', 'pushAlertsEnabled', 'smsAlertsEnabled', 'rewardAmountTotal', 'createdAt', 'updatedAt']) &&
+        isValidUserProfile(incoming());
+
+      allow update: if isOwner(userId) &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().role == existing().role &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'phone', 'state', 'preferredLanguage', 'pushAlertsEnabled', 'smsAlertsEnabled', 'rewardAmountTotal', 'updatedAt']);
+
+      allow delete: if false;
+
+      // Subcollection: /users/{userId}/alert_contacts/{complaintId} (Owner-only PII for SMS)
+      match /alert_contacts/{complaintId} {
+        allow get: if isOwner(userId) && isValidId(complaintId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+          isValidId(complaintId) &&
+          incoming().userId == request.auth.uid &&
+          incoming().keys().hasAll(['userId', 'phoneNumber', 'referenceCode', 'smsOptIn', 'createdAt']) &&
+          incoming().keys().hasOnly(['userId', 'phoneNumber', 'referenceCode', 'smsOptIn', 'createdAt']) &&
+          isValidAlertContact(incoming());
+
+        allow update: if isOwner(userId) &&
+          isValidId(complaintId) &&
+          isValidAlertContact(incoming()) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['phoneNumber', 'smsOptIn']);
+
+        allow delete: if isOwner(userId) && isValidId(complaintId);
+      }
+
+      // Subcollection: /users/{userId}/notifications/{notificationId}
+      match /notifications/{notificationId} {
+        allow get: if isOwner(userId) && isValidId(notificationId);
+        allow list: if isOwner(userId);
+
+        allow create: if (isOwner(userId) || isAdmin()) &&
+          isValidId(notificationId) &&
+          incoming().userId == userId &&
+          incoming().keys().hasAll(['userId', 'title', 'body', 'channel', 'referenceCode', 'readFlag', 'createdAt']) &&
+          incoming().keys().hasOnly(['userId', 'title', 'body', 'channel', 'referenceCode', 'readFlag', 'createdAt']) &&
+          isValidNotificationLog(incoming());
+
+        allow update: if isOwner(userId) &&
+          isValidId(notificationId) &&
+          isValidNotificationLog(incoming()) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['readFlag']);
+
+        allow delete: if isOwner(userId) && isValidId(notificationId);
+      }
+    }
+
+    // --- Collection: /complaints/{complaintId} (Public Dashboard, Zero PII) ---
+    match /complaints/{complaintId} {
+      allow get: if isSignedIn() && isValidId(complaintId) && (
+        existing().publicVisible == true ||
+        existing().userId == request.auth.uid ||
+        isAdmin()
+      );
+
+      allow list: if isSignedIn() && (
+        existing().publicVisible == true ||
+        existing().userId == request.auth.uid ||
+        isAdmin()
+      );
+
+      allow create: if isSignedIn() &&
+        isValidId(complaintId) &&
+        incoming().userId == request.auth.uid &&
+        incoming().status == 'SUBMITTED' &&
+        incoming().publicVisible == true &&
+        incoming().rewardEligible == false &&
+        incoming().inquiryStarted == false &&
+        incoming().keys().hasAll(['userId', 'referenceCode', 'title', 'description', 'sector', 'state', 'department', 'location', 'priority', 'status', 'escalationLevel', 'assignedOfficerName', 'hasPhotoEvidence', 'smsAlertRequested', 'publicVisible', 'inquiryStarted', 'rewardEligible', 'slaDeadlineEpochMs', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'referenceCode', 'title', 'description', 'sector', 'state', 'department', 'companyName', 'location', 'priority', 'status', 'escalationLevel', 'assignedOfficerName', 'hasPhotoEvidence', 'photoThumbnailBase64', 'videoEvidenceLabel', 'smsAlertRequested', 'publicVisible', 'inquiryStarted', 'rewardEligible', 'latestRemark', 'slaDeadlineEpochMs', 'createdAt', 'updatedAt']) &&
+        isValidComplaint(incoming());
+
+      allow update: if isSignedIn() &&
+        isValidId(complaintId) &&
+        isValidComplaint(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().referenceCode == existing().referenceCode &&
+        incoming().createdAt == existing().createdAt &&
+        (
+          isAdmin() ||
+          (
+            existing().userId == request.auth.uid &&
+            existing().status != 'VERIFIED' &&
+            (
+              // Action 1: Owner updates complaint details/priority
+              incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'priority', 'location', 'videoEvidenceLabel', 'hasPhotoEvidence', 'photoThumbnailBase64', 'updatedAt']) ||
+              // Action 2: Owner triggers SLA escalation / status progression
+              incoming().diff(existing()).affectedKeys().hasOnly(['status', 'escalationLevel', 'assignedOfficerName', 'inquiryStarted', 'rewardEligible', 'latestRemark', 'updatedAt'])
+            )
+          )
+        );
+
+      allow delete: if isSignedIn() && isValidId(complaintId) && (existing().userId == request.auth.uid || isAdmin());
+
+      // Subcollection: /complaints/{complaintId}/timeline/{eventId} (Immutable Audit Trail)
+      match /timeline/{eventId} {
+        allow get: if isSignedIn() && isValidId(complaintId) && isValidId(eventId) && (
+          existing().publicVisible == true ||
+          existing().complaintOwnerId == request.auth.uid ||
+          isAdmin()
+        );
+
+        allow list: if isSignedIn() && (
+          existing().publicVisible == true ||
+          existing().complaintOwnerId == request.auth.uid ||
+          isAdmin()
+        );
+
+        allow create: if isSignedIn() &&
+          isValidId(complaintId) &&
+          isValidId(eventId) &&
+          incoming().actorUid == request.auth.uid &&
+          (incoming().complaintOwnerId == request.auth.uid || isAdmin()) &&
+          incoming().keys().hasAll(['complaintOwnerId', 'actorUid', 'actorLabel', 'eventType', 'remark', 'escalationLevel', 'publicVisible', 'createdAt']) &&
+          incoming().keys().hasOnly(['complaintOwnerId', 'actorUid', 'actorLabel', 'eventType', 'remark', 'escalationLevel', 'publicVisible', 'createdAt']) &&
+          isValidTimelineEvent(incoming());
+
+        allow update, delete: if false;
+      }
+    }
+
+    // --- Collection: /minister_messages/{messageId} ---
+    match /minister_messages/{messageId} {
+      allow get: if isSignedIn() && isValidId(messageId) && (
+        existing().userId == request.auth.uid ||
+        isAdmin()
+      );
+
+      allow list: if isSignedIn() && (
+        existing().userId == request.auth.uid ||
+        isAdmin()
+      );
+
+      allow create: if isSignedIn() &&
+        isValidId(messageId) &&
+        incoming().userId == request.auth.uid &&
+        incoming().status == 'SENT' &&
+        incoming().keys().hasAll(['userId', 'senderName', 'ministerId', 'ministerName', 'department', 'state', 'subject', 'message', 'priority', 'status', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'senderName', 'ministerId', 'ministerName', 'department', 'state', 'subject', 'message', 'priority', 'status', 'replyText', 'createdAt', 'updatedAt']) &&
+        isValidMinisterMessage(incoming());
+
+      allow update: if isSignedIn() &&
+        isValidId(messageId) &&
+        isValidMinisterMessage(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        isAdmin() &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'replyText', 'updatedAt']);
+
+      allow delete: if isSignedIn() && isValidId(messageId) && (existing().userId == request.auth.uid || isAdmin());
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "Sarkari Kaam",
+  "description": "Report unfinished government and private company work, track real-time status with a 29-hour inquiry SLA, auto-escalation, direct minister messaging, SMS/push alerts, and public, officer, and minister dashboards in Hindi and English.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

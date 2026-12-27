@@ -1,0 +1,147 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user profile, alert preferences, and reward total (contains PII).",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "displayName": { "type": "string" },
+        "email": { "type": "string" },
+        "phone": { "type": "string" },
+        "state": { "type": "string" },
+        "role": { "type": "string", "enum": ["CITIZEN", "OFFICER", "MINISTER"] },
+        "preferredLanguage": { "type": "string", "enum": ["en", "hi"] },
+        "pushAlertsEnabled": { "type": "boolean" },
+        "smsAlertsEnabled": { "type": "boolean" },
+        "rewardAmountTotal": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" }
+      },
+      "required": ["userId", "displayName", "role", "preferredLanguage", "pushAlertsEnabled", "smsAlertsEnabled", "rewardAmountTotal", "createdAt", "updatedAt"]
+    },
+    "AlertContact": {
+      "title": "AlertContact",
+      "description": "Owner-only PII record for SMS notification delivery linked to a complaint.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "phoneNumber": { "type": "string" },
+        "referenceCode": { "type": "string" },
+        "smsOptIn": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" }
+      },
+      "required": ["userId", "phoneNumber", "referenceCode", "smsOptIn", "createdAt"]
+    },
+    "NotificationLog": {
+      "title": "NotificationLog",
+      "description": "Per-user push and SMS status update notification history.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "body": { "type": "string" },
+        "channel": { "type": "string", "enum": ["PUSH", "SMS", "BOTH"] },
+        "referenceCode": { "type": "string" },
+        "readFlag": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" }
+      },
+      "required": ["userId", "title", "body", "channel", "referenceCode", "readFlag", "createdAt"]
+    },
+    "Complaint": {
+      "title": "Complaint",
+      "description": "Public civic or private-company grievance without personal email or phone PII.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "referenceCode": { "type": "string" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "sector": { "type": "string", "enum": ["GOVERNMENT", "PRIVATE"] },
+        "state": { "type": "string" },
+        "department": { "type": "string" },
+        "companyName": { "type": "string" },
+        "location": { "type": "string" },
+        "priority": { "type": "string", "enum": ["LOW", "MEDIUM", "HIGH", "URGENT"] },
+        "status": { "type": "string", "enum": ["SUBMITTED", "INQUIRY_29H", "IN_PROGRESS", "ESCALATED", "RESOLVED", "VERIFIED"] },
+        "escalationLevel": { "type": "string", "enum": ["DEPARTMENT", "DISTRICT_OFFICER", "STATE_MINISTER", "CM_OFFICE", "PMO"] },
+        "assignedOfficerName": { "type": "string" },
+        "hasPhotoEvidence": { "type": "boolean" },
+        "photoThumbnailBase64": { "type": "string" },
+        "videoEvidenceLabel": { "type": "string" },
+        "smsAlertRequested": { "type": "boolean" },
+        "publicVisible": { "type": "boolean" },
+        "inquiryStarted": { "type": "boolean" },
+        "rewardEligible": { "type": "boolean" },
+        "latestRemark": { "type": "string" },
+        "slaDeadlineEpochMs": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" }
+      },
+      "required": ["userId", "referenceCode", "title", "description", "sector", "state", "department", "location", "priority", "status", "escalationLevel", "assignedOfficerName", "hasPhotoEvidence", "smsAlertRequested", "publicVisible", "inquiryStarted", "rewardEligible", "slaDeadlineEpochMs", "createdAt", "updatedAt"]
+    },
+    "TimelineEvent": {
+      "title": "TimelineEvent",
+      "description": "Immutable audit history of inquiries, escalations, status updates, and verification.",
+      "type": "object",
+      "properties": {
+        "complaintOwnerId": { "type": "string" },
+        "actorUid": { "type": "string" },
+        "actorLabel": { "type": "string" },
+        "eventType": { "type": "string", "enum": ["SUBMITTED", "INQUIRY_29H", "IN_PROGRESS", "ESCALATED", "RESOLVED", "VERIFIED", "SMS_SENT", "VIDEO_REQUEST"] },
+        "remark": { "type": "string" },
+        "escalationLevel": { "type": "string", "enum": ["DEPARTMENT", "DISTRICT_OFFICER", "STATE_MINISTER", "CM_OFFICE", "PMO"] },
+        "publicVisible": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" }
+      },
+      "required": ["complaintOwnerId", "actorUid", "actorLabel", "eventType", "remark", "escalationLevel", "publicVisible", "createdAt"]
+    },
+    "MinisterMessage": {
+      "title": "MinisterMessage",
+      "description": "Direct citizen message or feedback sent to a minister or department head.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "senderName": { "type": "string" },
+        "ministerId": { "type": "string" },
+        "ministerName": { "type": "string" },
+        "department": { "type": "string" },
+        "state": { "type": "string" },
+        "subject": { "type": "string" },
+        "message": { "type": "string" },
+        "priority": { "type": "string", "enum": ["LOW", "MEDIUM", "HIGH", "URGENT"] },
+        "status": { "type": "string", "enum": ["SENT", "ACKNOWLEDGED", "REPLIED"] },
+        "replyText": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" }
+      },
+      "required": ["userId", "senderName", "ministerId", "ministerName", "department", "state", "subject", "message", "priority", "status", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-only user profile and reward tracking."
+    },
+    "/users/{userId}/alert_contacts/{complaintId}": {
+      "schema": { "$ref": "#/entities/AlertContact" },
+      "description": "Owner-only SMS contact details per complaint."
+    },
+    "/users/{userId}/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/NotificationLog" },
+      "description": "Owner-only push and SMS update log."
+    },
+    "/complaints/{complaintId}": {
+      "schema": { "$ref": "#/entities/Complaint" },
+      "description": "Public civic and private company complaints without PII."
+    },
+    "/complaints/{complaintId}/timeline/{eventId}": {
+      "schema": { "$ref": "#/entities/TimelineEvent" },
+      "description": "Immutable public audit trail for complaint actions."
+    },
+    "/minister_messages/{messageId}": {
+      "schema": { "$ref": "#/entities/MinisterMessage" },
+      "description": "Direct messages and feedback addressed to ministers."
+    }
+  }
+}
